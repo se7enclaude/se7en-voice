@@ -3,7 +3,9 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Se7enVoice.Controls;
 
@@ -30,6 +32,72 @@ public static class Ui
         }));
     public static string GetCaps(DependencyObject o) => (string)o.GetValue(CapsProperty);
     public static void SetCaps(DependencyObject o, string v) => o.SetValue(CapsProperty, v);
+
+    /// <summary>Couleur de l'ombre pleine sous une touche (le « 0 3px 0 » des boutons de la console).</summary>
+    public static readonly DependencyProperty KeyShadowProperty =
+        DependencyProperty.RegisterAttached("KeyShadow", typeof(Brush), typeof(Ui), new PropertyMetadata(Brushes.Transparent));
+    public static Brush GetKeyShadow(DependencyObject o) => (Brush)o.GetValue(KeyShadowProperty);
+    public static void SetKeyShadow(DependencyObject o, Brush v) => o.SetValue(KeyShadowProperty, v);
+
+    /// <summary>
+    /// Focus façon console : l'élément grossit un peu (ex. 1.04) au survol ou quand il a le focus clavier.
+    /// Animation sur une ScaleTransform seulement (rendu GPU, 60 i/s), coupée si Windows demande moins d'animations.
+    /// </summary>
+    public static readonly DependencyProperty LiftProperty =
+        DependencyProperty.RegisterAttached("Lift", typeof(double), typeof(Ui), new PropertyMetadata(0.0, OnLiftChanged));
+    public static double GetLift(DependencyObject o) => (double)o.GetValue(LiftProperty);
+    public static void SetLift(DependencyObject o, double v) => o.SetValue(LiftProperty, v);
+
+    private static void OnLiftChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
+    {
+        if (o is not FrameworkElement el || (double)e.OldValue > 0) return;
+        el.RenderTransformOrigin = new Point(0.5, 0.5);
+        el.RenderTransform = new ScaleTransform(1, 1);
+        el.MouseEnter += (_, _) => Lift(el);
+        el.MouseLeave += (_, _) => Lift(el);
+        el.IsKeyboardFocusWithinChanged += (_, _) => Lift(el);
+    }
+
+    private static void Lift(FrameworkElement el)
+    {
+        if (el.RenderTransform is not ScaleTransform st || st.IsFrozen) return;
+        bool on = el.IsMouseOver || (el.IsKeyboardFocusWithin && FocusFromKeyboard);
+        double to = on ? GetLift(el) : 1.0;
+        if (!Motion)
+        {
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            st.ScaleX = st.ScaleY = to;
+            return;
+        }
+        var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(on ? 260 : 180))
+        {
+            EasingFunction = on ? SpringEase : OutEase,
+        };
+        st.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
+        st.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
+    }
+
+    /// <summary>Le dernier geste vient-il du clavier ? (comme :focus-visible : pas de « focus » grossi après un clic).</summary>
+    public static bool FocusFromKeyboard { get; set; }
+
+    /// <summary>Faux si Windows demande de réduire les animations (prefers-reduced-motion).</summary>
+    public static bool Motion => SystemParameters.ClientAreaAnimation;
+
+    private static readonly IEasingFunction OutEase = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
+    private static readonly IEasingFunction SpringEase = Freeze(new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 });
+    private static IEasingFunction Freeze<T>(T f) where T : Freezable, IEasingFunction { f.Freeze(); return f; }
+
+    /// <summary>Transition d'écran de la console : glissé de 28 px + fondu, 300 ms.</summary>
+    public static void SlideIn(FrameworkElement page, double dx = 28)
+    {
+        if (!Motion) { page.Opacity = 1; page.RenderTransform = Transform.Identity; return; }
+        var tt = new TranslateTransform(dx, 0);
+        page.RenderTransform = tt;
+        var d = TimeSpan.FromMilliseconds(300);
+        tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dx, 0, d) { EasingFunction = OutEase });
+        page.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = OutEase });
+    }
 }
 
 /// <summary>
@@ -106,16 +174,15 @@ public sealed class HudFrame : Decorator
 
     protected override void OnRender(DrawingContext dc)
     {
-        double w = ActualWidth, h = ActualHeight, c = Math.Min(Chamfer, Math.Min(w, h) / 3);
+        // DA console : coque arrondie (Chamfer = rayon), ombre portée douce, reflet 1 px en haut.
+        double w = ActualWidth, h = ActualHeight, r = Math.Min(Chamfer + 4, Math.Min(w, h) / 3);
         if (w <= 0 || h <= 0) return;
-        var g = new StreamGeometry();
-        using (var ctx = g.Open())
-        {
-            ctx.BeginFigure(new Point(c + 0.5, 0.5), true, true);
-            ctx.PolyLineTo([new Point(w - 0.5, 0.5), new Point(w - 0.5, h - c - 0.5), new Point(w - c - 0.5, h - 0.5),
-                            new Point(0.5, h - 0.5), new Point(0.5, c + 0.5)], true, false);
-        }
-        g.Freeze();
-        dc.DrawGeometry(Fill, Stroke is null ? null : new Pen(Stroke, 1), g);
+        var outer = new Rect(0.5, 0.5, w - 1, h - 1);
+        if (Fill != null) dc.DrawRoundedRectangle(Shadow, null, new Rect(0, 6, w, h), r, r);
+        dc.DrawRoundedRectangle(Fill, Stroke is null ? null : new Pen(Stroke, 1), outer, r, r);
+        dc.DrawLine(Sheen, new Point(r, 1.5), new Point(w - r, 1.5));
     }
+
+    private static readonly Brush Shadow = Ink.Freeze(new SolidColorBrush(Color.FromArgb(0x8C, 0, 0, 0)));
+    private static readonly Pen Sheen = Ink.FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), 1));
 }

@@ -16,7 +16,7 @@ namespace Se7enVoice;
 public sealed class LaunchSplash : Window
 {
     private static readonly Color Silver = Color.FromRgb(0xE6, 0xE7, 0xEB);
-    private static readonly Color Glow = Color.FromRgb(0x8E, 0xB8, 0xFF);
+    private static readonly Color Glow = Color.FromRgb(0xF3, 0xF4, 0xF7);
     private const double W = 560, H = 330;
     private const int Bars = 36;
     private readonly Canvas _stage = new() { Width = W, Height = H, ClipToBounds = true };
@@ -41,7 +41,7 @@ public sealed class LaunchSplash : Window
         Content = new Border
         {
             CornerRadius = new CornerRadius(26),
-            Background = new LinearGradientBrush(Color.FromRgb(0x16, 0x19, 0x22), Color.FromRgb(0x08, 0x09, 0x0D), 90),
+            Background = new LinearGradientBrush(Color.FromRgb(0x15, 0x17, 0x1D), Color.FromRgb(0x07, 0x08, 0x0B), 90),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xE6, 0xE7, 0xEB)),
             BorderThickness = new Thickness(1),
             Child = _stage,
@@ -68,7 +68,7 @@ public sealed class LaunchSplash : Window
         // le mot qui monte de la ligne
         var word = new TextBlock
         {
-            Text = "SE7EN", FontFamily = display, FontSize = 62, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Silver),
+            Text = "SE7EN", FontFamily = display, FontSize = 62, Foreground = new SolidColorBrush(Silver),
             Width = W, TextAlignment = TextAlignment.Center, Opacity = 0, RenderTransform = new TranslateTransform(0, 26),
             Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Glow, BlurRadius = 24, ShadowDepth = 0, Opacity = .6 },
         };

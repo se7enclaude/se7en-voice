@@ -69,6 +69,10 @@ public partial class MainWindow : Window
         };
         _tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) ShowFromTray(); };
 
+        // Navigation façon console : LB / RB (Q / E, Page préc. / suiv.) pour changer d'écran, Échap pour revenir.
+        PreviewKeyDown += OnConsoleKey;
+        PreviewMouseDown += (_, _) => Controls.Ui.FocusFromKeyboard = false;
+
         SourceInitialized += (_, _) => RegisterHotkeys();
         Loaded += (_, _) => OfferCableSetup();
         Closing += OnClosing;
@@ -116,6 +120,89 @@ public partial class MainWindow : Window
         }
         if (failed.Count > 0)
             ShowToast("Raccourcis déjà pris par une autre app : " + string.Join(", ", failed));
+    }
+
+    // ---------- Captures de vérification (--captures <dossier>) ----------
+
+    /// <summary>Rend chaque écran (et les fenêtres de dialogue) dans des PNG, en grand puis à la taille minimale, puis quitte.</summary>
+    internal async void RunCaptures(string dir)
+    {
+        bool expert = _vm.ExpertMode;
+        try
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            _vm.ExpertMode = true;
+            await Task.Delay(2500);
+            foreach (var (w, h, tag) in new[] { (1440, 900, "grand"), (1240, 780, "mini") })
+            {
+                WindowState = WindowState.Normal;
+                Width = w; Height = h;
+                foreach (var tab in Tabs)
+                {
+                    tab.IsChecked = true;
+                    await Task.Delay(900);
+                    Snap(System.IO.Path.Combine(dir, $"{tag}-{tab.Content}.png"));
+                }
+            }
+            Width = 1440; Height = 900;
+            TabVoice.IsChecked = true;
+            Activate();
+            await Task.Delay(600);
+            // touche E (= RB) : écran suivant, puis Tab : le focus clavier façon console
+            var src = PresentationSource.FromVisual(this)!;
+            RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.E) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            await Task.Delay(700);
+            Snap(System.IO.Path.Combine(dir, "touche-E.png"));
+            TabVoice.IsChecked = true;
+            await Task.Delay(500);
+            Controls.Ui.FocusFromKeyboard = true;
+            TabVoice.Focus();
+            for (int i = 0; i < 11; i++)
+            {
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Tab) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent });
+                await Task.Delay(30);
+            }
+            typeof(KeyboardNavigation).GetMethod("ShowFocusVisual", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.Invoke(null, null);
+            await Task.Delay(600);
+            Snap(System.IO.Path.Combine(dir, "focus-clavier.png"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "focus.txt"), Keyboard.FocusedElement?.ToString() ?? "aucun");
+            SaveDialog.Visibility = Visibility.Visible;
+            await Task.Delay(400);
+            Snap(System.IO.Path.Combine(dir, "dialogue-nouvelle-voix.png"));
+            SaveDialog.Visibility = Visibility.Collapsed;
+            CableDialog.Visibility = Visibility.Visible;
+            await Task.Delay(400);
+            Snap(System.IO.Path.Combine(dir, "dialogue-micro.png"));
+            CableDialog.Visibility = Visibility.Collapsed;
+            ShowToast("Voix appliquée : exemple de notification.");
+            await Task.Delay(500);
+            Snap(System.IO.Path.Combine(dir, "notification.png"));
+        }
+        catch (Exception ex)
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "erreur.txt"), ex.ToString());
+        }
+        _vm.ExpertMode = expert;
+        ExitApp();
+    }
+
+    private void Snap(string path)
+    {
+        UpdateLayout();
+        FrameworkElement root = this;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
+        var bg = new System.Windows.Media.DrawingVisual();
+        using (var dc = bg.RenderOpen())
+            dc.DrawRectangle(System.Windows.Media.Brushes.Black, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+        bmp.Render(bg);
+        bmp.Render(root);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+        using var f = System.IO.File.Create(path);
+        enc.Save(f);
     }
 
     // ---------- Fenêtre ----------
@@ -169,9 +256,62 @@ public partial class MainWindow : Window
 
     // ---------- Onglets ----------
 
+    private RadioButton[] Tabs => [TabVoice, TabEffects, TabMixer, TabSounds, TabSettings];
+    private int _tabIndex;
+
+    private void OnConsoleKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Tab or Key.Left or Key.Right or Key.Up or Key.Down) Controls.Ui.FocusFromKeyboard = true;
+        bool typing = Keyboard.FocusedElement is TextBox;
+        bool mods = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0;
+
+        if (e.Key == Key.Escape)
+        {
+            if (SaveDialog.Visibility == Visibility.Visible) CancelSave_Click(sender, e);
+            else if (CableDialog.Visibility == Visibility.Visible) CableDialog.Visibility = Visibility.Collapsed;
+            else if (_vm.VoiceImport.IsOpen) _vm.VoiceImport.Close();
+            else if (_vm.MicAssistant.IsOpen) _vm.MicAssistant.Close();
+            else if (typing) { Keyboard.ClearFocus(); FocusManager.SetFocusedElement(this, this); }
+            else return;
+            e.Handled = true;
+            return;
+        }
+        if (mods || typing || AnyDialogOpen) return;
+        int step = e.Key switch
+        {
+            Key.Q or Key.PageUp => -1,
+            Key.E or Key.PageDown => +1,
+            _ => 0,
+        };
+        if (step == 0) return;
+        StepTab(step);
+        e.Handled = true;
+    }
+
+    private bool AnyDialogOpen => SaveDialog.Visibility == Visibility.Visible || CableDialog.Visibility == Visibility.Visible
+                                  || _vm.VoiceImport.IsOpen || _vm.MicAssistant.IsOpen;
+
+    private void StepTab(int step)
+    {
+        var tabs = Tabs.Where(t => t.Visibility == Visibility.Visible).ToList();
+        int i = tabs.FindIndex(t => t.IsChecked == true);
+        var next = tabs[((i < 0 ? 0 : i) + step + tabs.Count) % tabs.Count];
+        next.IsChecked = true;
+        Controls.Ui.FocusFromKeyboard = true;
+        next.Focus();
+    }
+
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
         if (PageVoice == null) return;
+        // Transition d'écran : glissé + fondu, dans le sens de la navigation.
+        int idx = Array.IndexOf(Tabs, sender);
+        if (idx >= 0)
+        {
+            var page = new FrameworkElement[] { PageVoice, PageEffects, PageMixer, PageSounds, PageSettings }[idx];
+            Controls.Ui.SlideIn(page, idx >= _tabIndex ? 28 : -28);
+            _tabIndex = idx;
+        }
         PageVoice.Visibility = TabVoice.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageEffects.Visibility = TabEffects.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PageSounds.Visibility = TabSounds.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

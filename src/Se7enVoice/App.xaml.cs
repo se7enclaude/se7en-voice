@@ -57,6 +57,14 @@ public partial class App : Application
         }
 
         base.OnStartup(e);
+        // Outil de vérification : « --captures <dossier> » photographie chaque écran (rendu interne) puis quitte.
+        int cap = Array.IndexOf(e.Args, "--captures");
+        if (cap >= 0 && cap + 1 < e.Args.Length)
+        {
+            StartMain(false);
+            ((MainWindow)MainWindow).RunCaptures(e.Args[cap + 1]);
+            return;
+        }
         bool minimized = e.Args.Contains("--minimized");
         if (minimized)
         {

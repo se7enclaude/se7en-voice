@@ -1,17 +1,12 @@
 Polices de l'interface, sous licence SIL Open Font License 1.1 :
-- Michroma (titres) : Copyright 2011 The Michroma Project Authors
-- Outfit (texte) : Copyright 2021 The Outfit Project Authors
-- IBM Plex Mono (valeurs) : Copyright 2017 IBM Corp., Reserved Font Name "Plex"
+- Anton (titres) : Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont)
+- Manrope (texte et valeurs) : Copyright 2018 The Manrope Project Authors (https://github.com/sharanda/manrope)
+  Graisses 500, 700 et 800 extraites de la police variable (fontTools), familles renommées
+  « Manrope Medium », « Manrope Bold » et « Manrope ExtraBold » pour WPF.
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
-https://scripts.sil.org/OFL
+Texte complet de la licence : https://openfontlicense.org/open-font-license-official-text/
 
-
------------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
------------------------------------------------------------
-
 PREAMBLE
 The goals of the Open Font License (OFL) are to stimulate worldwide
 development of collaborative font projects, to support the font creation

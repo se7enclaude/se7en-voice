@@ -4,29 +4,29 @@ using System.Windows.Media;
 
 namespace Se7enVoice.Controls;
 
-/// <summary>Pinceaux et polices des contrôles dessinés (design « Centrale » : noir, métal, lignes blanches, LEDs rares).</summary>
+/// <summary>Pinceaux et polices des contrôles dessinés (DA « console » de Seventh OS : nuit graphite, accent os, voyants vert / orange / rouge).</summary>
 internal static class Ink
 {
     public static readonly Brush Bone = Freeze(new SolidColorBrush(Color.FromRgb(0xE6, 0xE7, 0xEB)));
     public static readonly Brush Bone50 = Freeze(new SolidColorBrush(Color.FromRgb(0xF4, 0xF4, 0xF6)));
-    public static readonly Brush Orange = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x6A, 0x3D)));
-    public static readonly Brush Red = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x3D, 0x33)));
-    public static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x4A, 0x4B, 0x53)));
+    public static readonly Brush Orange = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xC5, 0x4D)));
+    public static readonly Brush Red = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0x57)));
+    public static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x4A, 0x4F, 0x5E)));
     public static readonly Brush Off = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)));
     public static readonly Brush Faint = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)));
-    public static readonly Brush Secondary = Freeze(new SolidColorBrush(Color.FromRgb(0xA9, 0xAB, 0xB4)));
-    public static readonly Brush Tertiary = Freeze(new SolidColorBrush(Color.FromRgb(0x8A, 0x8D, 0x98)));
-    public static readonly Brush Slot = Freeze(new SolidColorBrush(Colors.Black));
+    public static readonly Brush Secondary = Freeze(new SolidColorBrush(Color.FromArgb(0xBD, 0xEC, 0xEE, 0xF5)));
+    public static readonly Brush Tertiary = Freeze(new SolidColorBrush(Color.FromArgb(0x75, 0xE2, 0xE6, 0xF0)));
+    public static readonly Brush Slot = Freeze(new SolidColorBrush(Color.FromRgb(0x07, 0x08, 0x0B)));
     public static readonly Pen SlotEdge = FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF)), 1));
     public static readonly Pen Black1 = FreezePen(new Pen(Brushes.Black, 1));
 
-    public static readonly Typeface Mono = Face("IBM Plex Mono Medium", FontWeights.Medium);
-    public static readonly Typeface Label = Face("Outfit Medium", FontWeights.Medium);
+    public static readonly Typeface Mono = Face("Manrope Bold", FontWeights.Normal);
+    public static readonly Typeface Label = Face("Manrope ExtraBold", FontWeights.Normal);
 
     private static Typeface Face(string family, FontWeight weight) =>
         new(new FontFamily(new Uri("pack://application:,,,/"), "./Assets/Fonts/#" + family), FontStyles.Normal, weight, FontStretches.Normal);
 
-    /// <summary>Vu-mètres : blanc, orange au-delà de 80 %, rouge au-delà de 94 %.</summary>
+    /// <summary>Vu-mètres : couleur de l'app, orange au-delà de 80 %, rouge au-delà de 94 %.</summary>
     public static Brush Heat(double f) => f >= 0.94 ? Red : f >= 0.8 ? Orange : Bone;
 
     public static Brush Theme(FrameworkElement e, string key, Brush fallback) => e.TryFindResource(key) as Brush ?? fallback;
@@ -109,7 +109,7 @@ public sealed class ValueBar : FrameworkElement
 
     private const double TrackY = 37, TrackH = 10, ThumbR = 10, Pad = ThumbR + 1;
 
-    private static readonly Brush TrackBrush = Ink.Freeze(new SolidColorBrush(Color.FromRgb(0x0B, 0x0B, 0x0E)));
+    private static readonly Brush TrackBrush = Ink.Freeze(new SolidColorBrush(Color.FromRgb(0x0E, 0x10, 0x15)));
     private static readonly Pen TrackEdge = Ink.FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)), 1));
     private static readonly Pen OriginPen = Ink.FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)), 1.5));
     private static readonly Pen ThumbRing = Ink.FreezePen(new Pen(Brushes.Black, 2));
@@ -259,8 +259,8 @@ public sealed class Fader : FrameworkElement
     private const double CapH = 30;
 
     private static readonly Brush CapBrush = Ink.Freeze(new LinearGradientBrush(
-        [new GradientStop(Color.FromRgb(0x4A, 0x4B, 0x53), 0), new GradientStop(Color.FromRgb(0x26, 0x26, 0x2C), 0.48),
-         new GradientStop(Color.FromRgb(0x1C, 0x1C, 0x21), 0.52), new GradientStop(Color.FromRgb(0x2C, 0x2C, 0x33), 1)], 90));
+        [new GradientStop(Color.FromRgb(0x3A, 0x3F, 0x4D), 0), new GradientStop(Color.FromRgb(0x2C, 0x30, 0x3B), 0.48),
+         new GradientStop(Color.FromRgb(0x1B, 0x1E, 0x25), 0.52), new GradientStop(Color.FromRgb(0x25, 0x29, 0x34), 1)], 90));
     private static readonly Brush CapShadow = Ink.Freeze(new SolidColorBrush(Color.FromArgb(0x80, 0, 0, 0)));
     private static readonly Pen CapLight = Ink.FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF)), 1));
     private static readonly Pen UnityPen = Ink.FreezePen(new Pen(new SolidColorBrush(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF)), 1));
